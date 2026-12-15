@@ -28,6 +28,7 @@ function registerCreateEventPrompt(server) {
               '',
               'Pose une question à la fois, courte, et ne redemande pas ce que tu sais déjà :',
               "1. Le nom de l'événement (32 caractères maximum).",
+              '   Puis propose une description (facultative) : son texte, ou une que tu écris.',
               '2. Le type : anniversaire, mariage, apéro, concert, ou autre chose (texte court).',
               "3. La date et l'heure de début.",
               '4. Sur place ou en ligne.',

@@ -144,6 +144,15 @@ describe('preview_event', () => {
     expect(callBackend).not.toHaveBeenCalled();
   });
 
+  it('montre la description dans le récapitulatif quand elle est donnée', async () => {
+    const result = await client.callTool({
+      name: 'preview_event',
+      arguments: { ...draft, description: 'Venez déguisés !' },
+    });
+
+    expect(textOf(result)).toContain('Description : Venez déguisés !');
+  });
+
   it('ramène « Apéro » (accent, majuscule) au type connu apero', async () => {
     const result = await client.callTool({
       name: 'preview_event',
@@ -354,6 +363,20 @@ describe('update_draft', () => {
       'Il manque : date et heure, sur place ou en ligne, public ou privé',
     );
     expect(callBackend).not.toHaveBeenCalled();
+  });
+
+  it('garde la description (facultative : elle ne manque jamais)', async () => {
+    const description = 'Raclette entre amis, chacun apporte son fromage.';
+    const result = await update({ title: 'Raclette', description });
+
+    expect(result.structuredContent.draft).toEqual({ title: 'Raclette', description });
+    expect(result.structuredContent.missing).not.toContain('description');
+  });
+
+  it('refuse une description de plus de 1000 caractères, sans perdre le reste', async () => {
+    const result = await update({ title: 'Raclette', description: 'a'.repeat(1001) });
+
+    expect(result.structuredContent.draft).toEqual({ title: 'Raclette' });
   });
 
   it('un champ faux n’empêche pas d’enregistrer les autres', async () => {

@@ -10,6 +10,9 @@ const CUSTOM_TYPE_MAX = 30;
 // Lieu en texte libre (« Chez moi ») : 100 caractères maximum
 const PLACE_MAX = 100;
 
+// Description (facultative) : 1000 caractères maximum
+const DESCRIPTION_MAX = 1000;
+
 // Nombre d'adresses proposées par search_address
 const ADDRESS_SUGGESTIONS = 3;
 
@@ -28,6 +31,7 @@ const TYPES = [
 
 module.exports = {
   TITLE_MAX,
+  DESCRIPTION_MAX,
   CUSTOM_TYPE_MAX,
   PLACE_MAX,
   ADDRESS_SUGGESTIONS,

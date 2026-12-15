@@ -4,7 +4,7 @@
 src/
 ├── server.js          point d'entrée : charge le .env et démarre le serveur
 ├── app.js             le serveur HTTP : lit le token, sert /mcp
-├── buildServer.js     assemble le serveur MCP : 4 outils, 1 prompt, 2 ressources
+├── buildServer.js     assemble le serveur MCP : 5 outils, 1 prompt, 2 ressources
 ├── tools/
 │   ├── searchAddress.js
 │   ├── previewEvent.js
@@ -84,6 +84,21 @@ fonction** et renvoie le message de Zod à l'IA (`isError: true`). L'IA le lit e
 | `preview_event`  | rien             | N'écrit rien. Renvoie le récapitulatif, le brouillon nettoyé (`structuredContent.draft`) et `onMap`.                    |
 | `create_event`   | `POST /events`   | Renvoie l'erreur du backend telle quelle si la création est refusée. Rappelle l'avertissement carte pour un lieu libre. |
 | `list_my_events` | `GET /events/me` | Ne garde que id, nom, date, rôle et statut, pour ne pas noyer l'IA.                                                     |
+| `update_draft`   | rien             | N'écrit rien. Brouillon **incomplet** accepté : chaque champ est vérifié seul (`structuredContent` : `draft` valide, `errors`, `missing`). |
+
+### `update_draft` : remplir un formulaire en direct
+
+L'assistant vocal de l'app remplit le formulaire de création **pendant** la discussion. Il lui faut donc
+un brouillon partiel, ce que `preview_event` refuse (il exige un événement complet). `update_draft` :
+
+- accepte chaque champ en facultatif et peu typé (`z.string().optional()`), pour qu'**un champ faux
+  n'empêche pas d'enregistrer les autres** : le SDK refuserait sinon tout l'appel ;
+- vérifie ensuite chaque champ avec la règle de `eventSchema` (`eventSchema.shape.title.safeParse(…)`),
+  plus « date à venir » ;
+- renvoie les champs valides, les erreurs par champ et les champs obligatoires qui manquent.
+
+L'IA doit envoyer **tous** les champs connus à chaque appel (c'est dans la description de l'outil) :
+le serveur ne garde rien entre deux appels.
 
 ### À quoi sert `list_my_events` ?
 

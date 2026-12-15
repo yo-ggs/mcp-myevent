@@ -3,6 +3,7 @@ const { registerSearchAddress } = require('./tools/searchAddress');
 const { registerPreviewEvent } = require('./tools/previewEvent');
 const { registerCreateEvent } = require('./tools/createEvent');
 const { registerListMyEvents } = require('./tools/listMyEvents');
+const { registerUpdateDraft } = require('./tools/updateDraft');
 const { registerCreateEventPrompt } = require('./prompt');
 const { registerResources } = require('./resources');
 
@@ -14,8 +15,9 @@ function buildServer(token) {
     {
       // Envoyé à l'IA dès la connexion : le mode d'emploi du serveur en 2 phrases
       instructions:
-        "Serveur de l'app MyEvent. Pour créer un événement : poser les questions une à une, " +
-        "vérifier avec preview_event, puis create_event seulement après l'accord de l'utilisateur.",
+        "Serveur de l'app MyEvent. Pour créer un événement : poser les questions une à une " +
+        '(update_draft enregistre le brouillon au fur et à mesure), vérifier avec preview_event, ' +
+        "puis create_event seulement après l'accord de l'utilisateur.",
     },
   );
 
@@ -23,6 +25,7 @@ function buildServer(token) {
   registerPreviewEvent(server);
   registerCreateEvent(server, token);
   registerListMyEvents(server, token);
+  registerUpdateDraft(server);
   registerCreateEventPrompt(server);
   registerResources(server);
 

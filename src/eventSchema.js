@@ -1,5 +1,22 @@
 const z = require('zod');
-const { TITLE_MAX, CUSTOM_TYPE_MAX, PLACE_MAX } = require('./rules');
+const { TITLE_MAX, CUSTOM_TYPE_MAX, PLACE_MAX, TYPES } = require('./rules');
+
+// Sans accents ni majuscules : « Apéro » → « apero »
+function plain(text) {
+  return text
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+}
+
+// « Apéro », « APERO » ou « Anniversaire » → la valeur connue (apero, anniv) : sinon l'IA crée
+// un type libre en double, rangé dans « Autre » sur l'écran Explorer. Les autres types restent tels quels.
+function knownType(type) {
+  const found = TYPES.find(
+    ({ value, label }) => plain(type) === value || plain(type) === plain(label),
+  );
+  return found ? found.value : type;
+}
 
 // Le « contrat » d'un événement, partagé par preview_event et create_event.
 // Le SDK MCP le transforme en JSON Schema pour l'IA (elle voit les champs et leurs descriptions),
@@ -19,7 +36,8 @@ const eventSchema = z
       .max(CUSTOM_TYPE_MAX)
       .describe(
         `anniv, mariage, apero ou concert ; sinon un type libre court (« Soirée jeux », ${CUSTOM_TYPE_MAX} caractères maximum)`,
-      ),
+      )
+      .transform(knownType),
     date: z.iso
       .datetime({ offset: true })
       .describe('Date et heure de début, au format ISO avec fuseau : 2027-01-10T18:00:00+01:00'),

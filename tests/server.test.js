@@ -143,6 +143,16 @@ describe('preview_event', () => {
     expect(callBackend).not.toHaveBeenCalled();
   });
 
+  it('ramène « Apéro » (accent, majuscule) au type connu apero', async () => {
+    const result = await client.callTool({
+      name: 'preview_event',
+      arguments: { ...draft, type: 'Apéro' },
+    });
+
+    expect(result.structuredContent.draft.type).toBe('apero');
+    expect(textOf(result)).toContain('Type : Apéro');
+  });
+
   it('avertit qu’un lieu libre ne sera pas sur la carte', async () => {
     const result = await client.callTool({ name: 'preview_event', arguments: draft });
 

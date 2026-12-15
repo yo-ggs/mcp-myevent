@@ -139,6 +139,9 @@ Schema que lit l'IA. Points à noter :
   seules les dates en UTC (finissant par `Z`) passeraient, alors que l'IA donne souvent l'heure
   française. Le backend accepte les deux ;
 - `showGuestList` vaut `true` par défaut, comme dans l'app ;
+- `.transform(knownType)` sur `type` : une IA écrit parfois `apéro` ou `Apéro` au lieu de `apero`.
+  Sans ça, l'événement aurait un type libre en double, rangé dans « Autre » sur l'écran Explorer.
+  Le JSON Schema que voit l'IA ne change pas (le SDK montre l'entrée, avant la transformation) ;
 - `.superRefine()` ajoute les règles qui concernent **plusieurs champs** : adresse ou lieu si sur
   place, lien si en ligne, date à venir.
 

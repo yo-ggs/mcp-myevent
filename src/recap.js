@@ -35,6 +35,8 @@ function where(event) {
 function recap(event) {
   return [
     `Nom : ${event.title}`,
+    // Ligne retirée par le filter() quand il n'y a pas de description
+    event.description ? `Description : ${event.description}` : null,
     `Type : ${typeLabel(event.type)}`,
     `Date : ${formatDate(event.date)}`,
     where(event),

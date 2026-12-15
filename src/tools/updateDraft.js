@@ -6,6 +6,7 @@ const { ok } = require('../results');
 // Les champs d'un événement, avec leur nom lisible (pour les messages à l'IA)
 const LABELS = {
   title: 'nom',
+  description: 'description',
   type: 'type',
   date: 'date et heure',
   format: 'sur place ou en ligne',

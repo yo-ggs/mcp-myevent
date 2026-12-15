@@ -1,5 +1,5 @@
 const z = require('zod');
-const { TITLE_MAX, CUSTOM_TYPE_MAX, PLACE_MAX, TYPES } = require('./rules');
+const { TITLE_MAX, DESCRIPTION_MAX, CUSTOM_TYPE_MAX, PLACE_MAX, TYPES } = require('./rules');
 
 // Sans accents ni majuscules : « Apéro » → « apero »
 function plain(text) {
@@ -29,6 +29,13 @@ const eventSchema = z
       .min(1)
       .max(TITLE_MAX)
       .describe(`Nom de l'événement (${TITLE_MAX} caractères maximum)`),
+    description: z
+      .string()
+      .trim()
+      .min(1)
+      .max(DESCRIPTION_MAX)
+      .optional()
+      .describe(`Description facultative (${DESCRIPTION_MAX} caractères maximum)`),
     type: z
       .string()
       .trim()

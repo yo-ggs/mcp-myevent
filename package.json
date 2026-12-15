@@ -7,9 +7,25 @@
   "author": "myevent",
   "license": "MIT",
   "private": true,
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "test": "jest"
+  },
+  "engines": {
+    "node": ">=20"
+  },
   "dependencies": {
     "@modelcontextprotocol/node": "^2.1.2",
     "@modelcontextprotocol/server": "^2.5.0",
+    "dotenv": "^18.0.10",
     "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/client": "^2.5.0",
+    "jest": "^30.5.2"
+  },
+  "jest": {
+    "testEnvironment": "node"
   }
 }

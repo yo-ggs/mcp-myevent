@@ -1,0 +1,255 @@
+// Test de bout en bout : un vrai client MCP parle au vrai serveur en HTTP,
+// comme le ferait Claude Code ou l'assistant de l'app.
+// Seuls le backend (src/api) et l'IGN (src/ign) sont remplacés par des faux.
+jest.mock('../src/api');
+jest.mock('../src/ign');
+
+const { Client, StreamableHTTPClientTransport } = require('@modelcontextprotocol/client');
+const { createApp } = require('../src/app');
+const { callBackend } = require('../src/api');
+const { searchAddresses } = require('../src/ign');
+
+// Un brouillon valide, réutilisé dans plusieurs tests
+const draft = {
+  title: 'Anniv de Léa',
+  type: 'anniv',
+  date: '2030-06-15T19:00:00+02:00',
+  format: 'inPerson',
+  place: 'Chez moi',
+  visibility: 'private',
+};
+
+let app;
+let client;
+
+// Démarre le serveur sur un port libre et connecte un client avec le token « TOKEN-TEST »
+beforeAll(async () => {
+  app = createApp().listen(0);
+  await new Promise((resolve) => app.once('listening', resolve));
+  const url = new URL(`http://127.0.0.1:${app.address().port}/mcp`);
+
+  client = new Client({ name: 'test', version: '1.0.0' });
+  await client.connect(
+    new StreamableHTTPClientTransport(url, {
+      requestInit: { headers: { Authorization: 'Bearer TOKEN-TEST' } },
+    }),
+  );
+});
+
+afterAll(async () => {
+  await client.close();
+  app.close();
+});
+
+beforeEach(() => jest.resetAllMocks());
+
+// Le texte lu par l'IA dans la réponse d'un outil
+const textOf = (result) => result.content[0].text;
+
+describe('ce que le serveur expose', () => {
+  it('liste les 4 outils, avec leurs annotations', async () => {
+    const { tools } = await client.listTools();
+
+    expect(tools.map((t) => t.name).sort()).toEqual([
+      'create_event',
+      'list_my_events',
+      'preview_event',
+      'search_address',
+    ]);
+    const createEvent = tools.find((t) => t.name === 'create_event');
+    expect(createEvent.annotations.readOnlyHint).toBe(false);
+    expect(createEvent.inputSchema.required).toEqual(
+      expect.arrayContaining(['title', 'type', 'date', 'format', 'visibility']),
+    );
+  });
+
+  it('donne le prompt creer-evenement, avec la date du jour et l’idée de l’utilisateur', async () => {
+    const prompt = await client.getPrompt({
+      name: 'creer-evenement',
+      arguments: { idee: 'un apéro vendredi' },
+    });
+    const text = prompt.messages[0].content.text;
+
+    expect(text).toContain('Nous sommes le');
+    expect(text).toContain('« un apéro vendredi »');
+    expect(text).toContain('preview_event');
+  });
+
+  it('donne les ressources types et regles', async () => {
+    const types = await client.readResource({ uri: 'myevent://types' });
+    const regles = await client.readResource({ uri: 'myevent://regles' });
+
+    expect(JSON.parse(types.contents[0].text).types.map((t) => t.value)).toEqual([
+      'anniv',
+      'mariage',
+      'apero',
+      'concert',
+    ]);
+    expect(regles.contents[0].text).toContain('32 caractères maximum');
+  });
+});
+
+describe('search_address', () => {
+  it('renvoie les adresses de l’IGN', async () => {
+    searchAddresses.mockResolvedValue(['10 Rue de la Paix 75002 Paris']);
+
+    const result = await client.callTool({
+      name: 'search_address',
+      arguments: { query: '10 rue de la paix' },
+    });
+
+    expect(searchAddresses).toHaveBeenCalledWith('10 rue de la paix');
+    expect(textOf(result)).toContain('1. 10 Rue de la Paix 75002 Paris');
+    expect(result.structuredContent).toEqual({ addresses: ['10 Rue de la Paix 75002 Paris'] });
+  });
+
+  it('prévient l’IA quand l’IGN est indisponible', async () => {
+    searchAddresses.mockRejectedValue(new Error('IGN HTTP 503'));
+    jest.spyOn(console, 'error').mockImplementation(() => {});
+
+    const result = await client.callTool({
+      name: 'search_address',
+      arguments: { query: '10 rue de la paix' },
+    });
+
+    expect(result.isError).toBe(true);
+    expect(textOf(result)).toContain('indisponible');
+  });
+});
+
+describe('preview_event', () => {
+  it('renvoie le récapitulatif sans appeler le backend', async () => {
+    const result = await client.callTool({ name: 'preview_event', arguments: draft });
+
+    expect(result.isError).toBeFalsy();
+    expect(textOf(result)).toContain('Type : Anniversaire');
+    expect(textOf(result)).toContain('samedi 15 juin 2030 à 19:00');
+    // showGuestList ajouté par défaut
+    expect(result.structuredContent.draft).toEqual({ ...draft, showGuestList: true });
+    expect(callBackend).not.toHaveBeenCalled();
+  });
+
+  it('refuse un événement sur place sans adresse ni lieu', async () => {
+    const result = await client.callTool({
+      name: 'preview_event',
+      arguments: { ...draft, place: undefined },
+    });
+
+    expect(result.isError).toBe(true);
+    expect(textOf(result)).toContain('indiquer address');
+  });
+
+  it('refuse un événement en ligne sans lien', async () => {
+    const result = await client.callTool({
+      name: 'preview_event',
+      arguments: { ...draft, format: 'virtual', place: undefined },
+    });
+
+    expect(result.isError).toBe(true);
+    expect(textOf(result)).toContain('indiquer onlineUrl');
+  });
+
+  it('refuse une date passée et un nom trop long', async () => {
+    const result = await client.callTool({
+      name: 'preview_event',
+      arguments: { ...draft, date: '2020-01-01T10:00:00Z', title: 'x'.repeat(33) },
+    });
+
+    expect(result.isError).toBe(true);
+    expect(textOf(result)).toContain('La date est passée');
+    expect(textOf(result)).toContain('title');
+  });
+});
+
+describe('create_event', () => {
+  it('appelle POST /events avec le token de l’appelant', async () => {
+    callBackend.mockResolvedValue({ result: true, event: { _id: 'e42', title: 'Anniv de Léa' } });
+
+    const result = await client.callTool({ name: 'create_event', arguments: draft });
+
+    expect(callBackend).toHaveBeenCalledWith('/events', 'TOKEN-TEST', {
+      method: 'POST',
+      body: { ...draft, showGuestList: true },
+    });
+    expect(textOf(result)).toBe('Événement « Anniv de Léa » créé (id : e42).');
+    expect(result.structuredContent).toEqual({ eventId: 'e42', title: 'Anniv de Léa' });
+  });
+
+  it('renvoie l’erreur du backend à l’IA', async () => {
+    callBackend.mockResolvedValue({
+      result: false,
+      error: 'Adresse introuvable. Vérifie la rue et le code postal.',
+    });
+
+    const result = await client.callTool({ name: 'create_event', arguments: draft });
+
+    expect(result.isError).toBe(true);
+    expect(textOf(result)).toBe(
+      'Création refusée : Adresse introuvable. Vérifie la rue et le code postal.',
+    );
+  });
+
+  it('ne va pas jusqu’au backend si le brouillon est invalide', async () => {
+    const result = await client.callTool({
+      name: 'create_event',
+      arguments: { ...draft, visibility: 'secret' },
+    });
+
+    expect(result.isError).toBe(true);
+    expect(callBackend).not.toHaveBeenCalled();
+  });
+});
+
+describe('list_my_events', () => {
+  it('liste les événements renvoyés par GET /events/me', async () => {
+    callBackend.mockResolvedValue({
+      result: true,
+      events: [
+        {
+          _id: 'e1',
+          title: 'Apéro',
+          date: '2030-06-15T17:00:00.000Z',
+          myRole: 'organiser',
+          myStatus: 'accepted',
+          location: { address: 'ne doit pas apparaître' },
+        },
+      ],
+    });
+
+    const result = await client.callTool({ name: 'list_my_events', arguments: {} });
+
+    expect(callBackend).toHaveBeenCalledWith('/events/me', 'TOKEN-TEST');
+    expect(textOf(result)).toContain(
+      '- Apéro · samedi 15 juin 2030 à 19:00 · organiser (accepted)',
+    );
+    expect(result.structuredContent.events).toEqual([
+      {
+        id: 'e1',
+        title: 'Apéro',
+        date: '2030-06-15T17:00:00.000Z',
+        role: 'organiser',
+        status: 'accepted',
+      },
+    ]);
+  });
+
+  it('dit quand il n’y a aucun événement', async () => {
+    callBackend.mockResolvedValue({ result: true, events: [] });
+
+    const result = await client.callTool({ name: 'list_my_events', arguments: {} });
+
+    expect(textOf(result)).toBe("L'utilisateur n'a encore aucun événement.");
+  });
+
+  it('renvoie l’erreur du backend (token invalide)', async () => {
+    callBackend.mockResolvedValue({
+      result: false,
+      error: 'Tu dois être connecté pour consulter tes événements.',
+    });
+
+    const result = await client.callTool({ name: 'list_my_events', arguments: {} });
+
+    expect(result.isError).toBe(true);
+    expect(textOf(result)).toBe('Tu dois être connecté pour consulter tes événements.');
+  });
+});

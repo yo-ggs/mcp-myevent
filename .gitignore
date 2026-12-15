@@ -1,0 +1,21 @@
+# Dépendances
+node_modules/
+
+# Variables d'environnement (token, URL du backend…) : jamais dans Git
+.env
+
+# Logs
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Tests
+coverage/
+
+# macOS
+.DS_Store
+
+# Yarn uniquement
+package-lock.json

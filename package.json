@@ -1,0 +1,15 @@
+{
+  "name": "mcp-myevent",
+  "version": "1.0.0",
+  "description": "Serveur MCP de MyEvent : outils pour créer un événement avec une IA",
+  "main": "src/server.js",
+  "repository": "https://github.com/yo-ggs/mcp-myevent.git",
+  "author": "myevent",
+  "license": "MIT",
+  "private": true,
+  "dependencies": {
+    "@modelcontextprotocol/node": "^2.1.2",
+    "@modelcontextprotocol/server": "^2.5.0",
+    "zod": "^4.6.7"
+  }
+}

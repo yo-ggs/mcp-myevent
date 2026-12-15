@@ -33,6 +33,7 @@ Le serveur répond sur `http://localhost:3001/mcp`. Le backend doit tourner.
 | Outil     | `preview_event`    | Vérifie un brouillon et renvoie le récapitulatif, sans rien enregistrer |
 | Outil     | `create_event`     | Crée l'événement (`POST /events`)                                       |
 | Outil     | `list_my_events`   | Liste les événements de l'utilisateur (`GET /events/me`)                |
+| Outil     | `update_draft`     | Enregistre un brouillon incomplet, champ par champ (formulaire en direct) |
 | Prompt    | `creer-evenement`  | Le scénario de questions à suivre                                       |
 | Ressource | `myevent://types`  | Les types d'événement                                                   |
 | Ressource | `myevent://regles` | Les règles des champs                                                   |

@@ -47,7 +47,7 @@ beforeEach(() => jest.resetAllMocks());
 const textOf = (result) => result.content[0].text;
 
 describe('ce que le serveur expose', () => {
-  it('liste les 4 outils, avec leurs annotations', async () => {
+  it('liste les 5 outils, avec leurs annotations', async () => {
     const { tools } = await client.listTools();
 
     expect(tools.map((t) => t.name).sort()).toEqual([
@@ -55,6 +55,7 @@ describe('ce que le serveur expose', () => {
       'list_my_events',
       'preview_event',
       'search_address',
+      'update_draft',
     ]);
     const createEvent = tools.find((t) => t.name === 'create_event');
     expect(createEvent.annotations.readOnlyHint).toBe(false);
@@ -336,5 +337,50 @@ describe('list_my_events', () => {
 
     expect(result.isError).toBe(true);
     expect(textOf(result)).toBe('Tu dois être connecté pour consulter tes événements.');
+  });
+});
+
+describe('update_draft', () => {
+  const update = (args) => client.callTool({ name: 'update_draft', arguments: args });
+
+  it('garde les champs valides et liste ceux qui manquent', async () => {
+    const result = await update({ title: 'Apéro de Noël', type: 'Apéro' });
+
+    expect(result.isError).toBeFalsy();
+    // « Apéro » ramené au type connu
+    expect(result.structuredContent.draft).toEqual({ title: 'Apéro de Noël', type: 'apero' });
+    expect(result.structuredContent.missing).toEqual(['date', 'format', 'visibility']);
+    expect(textOf(result)).toContain(
+      'Il manque : date et heure, sur place ou en ligne, public ou privé',
+    );
+    expect(callBackend).not.toHaveBeenCalled();
+  });
+
+  it('un champ faux n’empêche pas d’enregistrer les autres', async () => {
+    const result = await update({
+      title: 'Un nom beaucoup trop long pour un événement MyEvent',
+      date: '2001-01-01T19:00:00+01:00',
+      visibility: 'private',
+    });
+
+    expect(result.structuredContent.draft).toEqual({ visibility: 'private' });
+    expect(Object.keys(result.structuredContent.errors)).toEqual(['title', 'date']);
+    expect(textOf(result)).toContain('À corriger : date et heure (date passée');
+  });
+
+  it('sur place sans lieu : le lieu manque ; avec un lieu libre : avertissement carte', async () => {
+    const withoutPlace = await update({ format: 'inPerson' });
+    expect(withoutPlace.structuredContent.missing).toContain('address');
+
+    const result = await update({ ...draft });
+    expect(result.structuredContent.missing).toEqual([]);
+    expect(textOf(result)).toContain('Tous les champs obligatoires sont remplis');
+    expect(textOf(result)).toContain("n'apparaîtra pas sur la carte");
+  });
+
+  it('en ligne : le lien manque tant qu’il n’est pas donné', async () => {
+    const result = await update({ format: 'virtual' });
+
+    expect(result.structuredContent.missing).toContain('onlineUrl');
   });
 });

@@ -13,7 +13,7 @@ yarn test
   serveur en HTTP, avec le token `TOKEN-TEST`, comme le ferait une IA. Seuls le backend
   (`src/api.js`) et l'IGN (`src/ign.js`) sont remplacés par des faux avec `jest.mock`.
 
-Ils vérifient les 4 outils (cas qui marchent et erreurs), le prompt et les ressources. À lancer
+Ils vérifient les 5 outils (cas qui marchent et erreurs), le prompt et les ressources. À lancer
 avant chaque PR.
 
 ## 2. MCP Inspector : voir le serveur comme une IA le voit

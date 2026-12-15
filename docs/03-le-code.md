@@ -78,12 +78,44 @@ server.registerTool(
 Si les arguments ne respectent pas le schéma, **le SDK refuse l'appel avant d'exécuter la
 fonction** et renvoie le message de Zod à l'IA (`isError: true`). L'IA le lit et corrige seule.
 
-| Outil            | Appelle          | Particularité                                                                               |
-| ---------------- | ---------------- | ------------------------------------------------------------------------------------------- |
-| `search_address` | IGN (`ign.js`)   | Pas de token. Annoté `openWorldHint` : sort vers un service extérieur.                      |
-| `preview_event`  | rien             | N'écrit rien. Renvoie le récapitulatif et le brouillon nettoyé (`structuredContent.draft`). |
-| `create_event`   | `POST /events`   | Renvoie l'erreur du backend telle quelle si la création est refusée.                        |
-| `list_my_events` | `GET /events/me` | Ne garde que id, nom, date, rôle et statut, pour ne pas noyer l'IA.                         |
+| Outil            | Appelle          | Particularité                                                                                                           |
+| ---------------- | ---------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `search_address` | IGN (`ign.js`)   | Pas de token. 3 adresses + rappel du choix « lieu libre ». Annoté `openWorldHint` : sort vers un service extérieur.     |
+| `preview_event`  | rien             | N'écrit rien. Renvoie le récapitulatif, le brouillon nettoyé (`structuredContent.draft`) et `onMap`.                    |
+| `create_event`   | `POST /events`   | Renvoie l'erreur du backend telle quelle si la création est refusée. Rappelle l'avertissement carte pour un lieu libre. |
+| `list_my_events` | `GET /events/me` | Ne garde que id, nom, date, rôle et statut, pour ne pas noyer l'IA.                                                     |
+
+### À quoi sert `list_my_events` ?
+
+Ce n'est pas nécessaire pour créer un événement. Il donne à l'IA la **mémoire de ce qui existe
+déjà** :
+
+- répondre à « Quels sont mes événements ? » ou « Qu'est-ce que j'ai samedi ? » ;
+- éviter un doublon : « Tu as déjà un “Anniv de Léa” le 15 juin, on en crée un autre ? » ;
+- vérifier après `create_event` que l'événement est bien là.
+
+C'est aussi l'outil le plus simple du serveur (lecture seule, pas d'argument) : le premier à
+essayer dans MCP Inspector pour voir le circuit complet, token compris.
+
+### Adresse exacte ou lieu libre : la carte
+
+Sur place, l'utilisateur a deux choix :
+
+- **une adresse exacte**, choisie parmi les 3 propositions de `search_address`. Elle part dans
+  `address` ; le backend la géocode et l'événement **apparaît sur la carte** ;
+- **un lieu libre** (« Chez moi », « À définir »…). Il part dans `place` ; pas de coordonnées, donc
+  l'événement **n'apparaît pas sur la carte**.
+
+L'utilisateur est prévenu à chaque étape, avec le même texte (`NO_MAP_WARNING` dans `rules.js`) :
+
+1. `search_address` demande à l'IA de proposer le lieu libre et de donner l'avertissement s'il est
+   choisi (même quand aucune adresse n'est trouvée ou que l'IGN est en panne) ;
+2. le récapitulatif de `preview_event` se termine par l'avertissement ;
+3. `create_event` le rappelle après la création.
+
+`onMap` (`true` / `false`) est aussi renvoyé dans `structuredContent`, pour que l'app affiche
+l'avertissement sur la carte récapitulative. L'adresse peut être ajoutée plus tard depuis l'écran
+de modification (`PUT /events/:id` la géocode).
 
 ### La réponse d'un outil (`results.js`)
 

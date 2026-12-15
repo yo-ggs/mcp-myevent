@@ -75,7 +75,9 @@ Voir [Brancher une IA](05-brancher-une-ia.md). Scénario de recette à dérouler
 1. « Crée un anniversaire samedi prochain à 19h chez moi, privé » → l'IA pose les questions
    manquantes, appelle `preview_event`, montre le récapitulatif et **attend votre accord**.
 2. Répondre « oui » → l'événement apparaît dans l'app.
-3. Donner une adresse vague (« rue de la paix ») → l'IA appelle `search_address` et vous fait choisir.
+3. Donner une adresse vague (« rue de la paix ») → l'IA appelle `search_address`, propose 3
+   adresses **et** un lieu libre. Choisir une adresse → pas d'avertissement. Choisir « À définir »
+   → l'IA prévient que l'événement ne sera pas sur la carte, et le récapitulatif aussi.
 4. Demander un événement en ligne sans lien → l'IA demande le lien.
 5. « Quels sont mes événements ? » → `list_my_events`.
 

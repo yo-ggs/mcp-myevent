@@ -90,7 +90,7 @@ describe('ce que le serveur expose', () => {
 });
 
 describe('search_address', () => {
-  it('renvoie les adresses de l’IGN', async () => {
+  it('renvoie les adresses de l’IGN et propose aussi un lieu libre, avec l’avertissement', async () => {
     searchAddresses.mockResolvedValue(['10 Rue de la Paix 75002 Paris']);
 
     const result = await client.callTool({
@@ -100,7 +100,21 @@ describe('search_address', () => {
 
     expect(searchAddresses).toHaveBeenCalledWith('10 rue de la paix');
     expect(textOf(result)).toContain('1. 10 Rue de la Paix 75002 Paris');
+    expect(textOf(result)).toContain('« Chez moi », « À définir »');
+    expect(textOf(result)).toContain("n'apparaîtra pas sur la carte");
     expect(result.structuredContent).toEqual({ addresses: ['10 Rue de la Paix 75002 Paris'] });
+  });
+
+  it('propose quand même un lieu libre quand aucune adresse n’est trouvée', async () => {
+    searchAddresses.mockResolvedValue([]);
+
+    const result = await client.callTool({
+      name: 'search_address',
+      arguments: { query: 'chez mamie' },
+    });
+
+    expect(textOf(result)).toContain('Aucune adresse trouvée');
+    expect(textOf(result)).toContain('lieu libre');
   });
 
   it('prévient l’IA quand l’IGN est indisponible', async () => {
@@ -127,6 +141,40 @@ describe('preview_event', () => {
     // showGuestList ajouté par défaut
     expect(result.structuredContent.draft).toEqual({ ...draft, showGuestList: true });
     expect(callBackend).not.toHaveBeenCalled();
+  });
+
+  it('avertit qu’un lieu libre ne sera pas sur la carte', async () => {
+    const result = await client.callTool({ name: 'preview_event', arguments: draft });
+
+    expect(textOf(result)).toContain('Sur place : Chez moi (lieu libre)');
+    expect(textOf(result)).toContain("l'événement n'apparaîtra pas sur la carte");
+    expect(result.structuredContent.onMap).toBe(false);
+  });
+
+  it('n’avertit pas avec une adresse exacte', async () => {
+    const result = await client.callTool({
+      name: 'preview_event',
+      arguments: { ...draft, place: undefined, address: '10 Rue de la Paix 75002 Paris' },
+    });
+
+    expect(textOf(result)).toContain('Sur place : 10 Rue de la Paix 75002 Paris');
+    expect(textOf(result)).not.toContain('carte');
+    expect(result.structuredContent.onMap).toBe(true);
+  });
+
+  it('n’avertit pas pour un événement en ligne', async () => {
+    const result = await client.callTool({
+      name: 'preview_event',
+      arguments: {
+        ...draft,
+        format: 'virtual',
+        place: undefined,
+        onlineUrl: 'https://meet.example.com/lea',
+      },
+    });
+
+    expect(textOf(result)).toContain('En ligne : https://meet.example.com/lea');
+    expect(textOf(result)).not.toContain('carte');
   });
 
   it('refuse un événement sur place sans adresse ni lieu', async () => {
@@ -171,8 +219,35 @@ describe('create_event', () => {
       method: 'POST',
       body: { ...draft, showGuestList: true },
     });
-    expect(textOf(result)).toBe('Événement « Anniv de Léa » créé (id : e42).');
-    expect(result.structuredContent).toEqual({ eventId: 'e42', title: 'Anniv de Léa' });
+    expect(textOf(result)).toContain('Événement « Anniv de Léa » créé (id : e42).');
+  });
+
+  it('rappelle l’avertissement carte pour un lieu libre', async () => {
+    callBackend.mockResolvedValue({ result: true, event: { _id: 'e42', title: 'Anniv de Léa' } });
+
+    const result = await client.callTool({ name: 'create_event', arguments: draft });
+
+    expect(textOf(result)).toContain("n'apparaîtra pas sur la carte");
+    expect(result.structuredContent).toEqual({
+      eventId: 'e42',
+      title: 'Anniv de Léa',
+      onMap: false,
+    });
+  });
+
+  it('confirme la carte pour une adresse exacte (le backend renvoie une location)', async () => {
+    callBackend.mockResolvedValue({
+      result: true,
+      event: { _id: 'e43', title: 'Anniv de Léa', location: { type: 'Point' } },
+    });
+
+    const result = await client.callTool({
+      name: 'create_event',
+      arguments: { ...draft, place: undefined, address: '10 Rue de la Paix 75002 Paris' },
+    });
+
+    expect(textOf(result)).toBe('Événement « Anniv de Léa » créé (id : e43).');
+    expect(result.structuredContent.onMap).toBe(true);
   });
 
   it('renvoie l’erreur du backend à l’IA', async () => {

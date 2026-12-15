@@ -29,7 +29,7 @@ Le serveur répond sur `http://localhost:3001/mcp`. Le backend doit tourner.
 
 | Type      | Nom                | Rôle                                                                    |
 | --------- | ------------------ | ----------------------------------------------------------------------- |
-| Outil     | `search_address`   | Propose 5 vraies adresses (service de l'IGN)                            |
+| Outil     | `search_address`   | Propose 3 vraies adresses (service de l'IGN) ou un lieu libre           |
 | Outil     | `preview_event`    | Vérifie un brouillon et renvoie le récapitulatif, sans rien enregistrer |
 | Outil     | `create_event`     | Crée l'événement (`POST /events`)                                       |
 | Outil     | `list_my_events`   | Liste les événements de l'utilisateur (`GET /events/me`)                |

@@ -38,7 +38,10 @@ const eventSchema = z
       .min(1)
       .max(PLACE_MAX)
       .optional()
-      .describe(`Sur place, sans adresse précise : un lieu en texte libre (« Chez moi »)`),
+      .describe(
+        'Sur place, sans adresse exacte : un lieu libre (« Chez moi », « À définir »). ' +
+          "L'événement n'apparaîtra pas sur la carte : prévenir l'utilisateur",
+      ),
     onlineUrl: z.url().optional().describe('En ligne : le lien de la visio ou du live'),
     visibility: z
       .enum(['public', 'private'])

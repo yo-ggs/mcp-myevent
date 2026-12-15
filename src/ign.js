@@ -1,9 +1,11 @@
+const { ADDRESS_SUGGESTIONS } = require('./rules');
+
 // Recherche d'adresses avec le service de l'IGN : le même que l'app (suggestions)
 // et le backend (coordonnées pour la carte). Gratuit et sans clé.
 async function searchAddresses(query) {
   const url = new URL('https://data.geopf.fr/geocodage/search');
   url.searchParams.set('q', query);
-  url.searchParams.set('limit', '5');
+  url.searchParams.set('limit', String(ADDRESS_SUGGESTIONS));
   url.searchParams.set('autocomplete', '1');
 
   const response = await fetch(url, { signal: AbortSignal.timeout(5000) });
